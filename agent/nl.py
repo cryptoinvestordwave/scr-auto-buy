@@ -293,9 +293,7 @@ def _sym(tok: str) -> str:
 
 
 def _every(days: float) -> str:
-    if days < 1:
-        return f"{days * 24:g} hours"
-    return {1: "day", 7: "week", 30: "month"}.get(days, f"{days:g} days")
+    return core.fmt_interval(days)
 
 
 def _every_cmd(days: float) -> str:

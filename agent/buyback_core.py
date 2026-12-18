@@ -180,6 +180,23 @@ def min_out(quoted: int) -> int:
     return quoted * (10_000 - SLIPPAGE_BPS) // 10_000
 
 
+def fmt_interval(days: float) -> str:
+    """0.0417 -> 'hour', 7 -> 'week', 3 -> '3 days', 0.5 -> '12 hours'."""
+    hours = round(float(days) * 24, 4)
+    if hours < 24:
+        return "hour" if hours == 1 else f"{hours:g} hours"
+    d = hours / 24
+    if d == 7:
+        return "week"
+    if d == 30:
+        return "month"
+    if d == 1:
+        return "day"
+    if d % 7 == 0:
+        return f"{d / 7:g} weeks"
+    return f"{d:g} days"
+
+
 def _tx(to: str, data: str, value: int = 0, note: str = "") -> dict:
     return {"chainId": CHAIN_ID, "to": to, "data": data, "value": hex(value), "note": note}
 
@@ -219,9 +236,9 @@ def create_plan_txs(owner: str, pay: str, target: str, amount: str, interval_day
                        f"approve {'unlimited' if not runs else fmt(pay, total)} for AgentBuyback (revoke any time)"))
     data = c.encode_abi("createPlan", [pay, target, units, interval, runs, first_run, rec, exe, max_e18])
     txs.append(_tx(c.address, data, note=f"createPlan: {fmt(pay, units)} -> {token_meta(target)[0]} every "
-                                         f"{interval_days} day(s), {'until cancelled' if not runs else f'{runs} runs'}"))
+                                         f"{fmt_interval(interval_days)}, {'until cancelled' if not runs else f'{runs} runs'}"))
     return {"owner": owner, "transactions": txs,
-            "summary": f"Buy {token_meta(target)[0]} with {fmt(pay, units)} every {interval_days} day(s); "
+            "summary": f"Buy {token_meta(target)[0]} with {fmt(pay, units)} every {fmt_interval(interval_days)}; "
                        f"tokens go to {rec}; executor {exe if executor else 'owner only'}."}
 
 

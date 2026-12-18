@@ -47,8 +47,7 @@ def _j(x) -> str:
 
 def _plan_line(p: dict) -> str:
     state = "active" if p["active"] else "ended/cancelled"
-    every = p["intervalDays"]
-    ev = f"{every * 24:g} hours" if every < 1 else ({1: "day", 7: "week", 30: "month"}.get(every) or f"{every:g} days")
+    ev = core.fmt_interval(p["intervalDays"])
     left = p["runsLeft"] if isinstance(p["runsLeft"], str) else f"{p['runsLeft']} run(s) left"
     nxt = ("ready to run now" if p["ready"] else f"next run {p['nextRunUtc']}") if p["active"] else "no further runs"
     return (f"- **Plan #{p['id']}** ({state}): {p['amount']} -> {p['targetSymbol']} every {ev}, {p['runsDone']} done, "

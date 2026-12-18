@@ -49,8 +49,16 @@ Fork tests cover POL, direct USDC (`test_2_directUSDC`) and a monthly USDC plan 
 - **Non-custodial:** no balance stays in the contract, and there is no admin, no fee and no upgrade path.
 
 ```shell
-forge test --fork-url https://bsc-rpc.publicnode.com --match-contract AgentBuyback -vv
+forge test --fork-url https://bsc-rpc.publicnode.com --match-contract AgentBuyback -vv   # 30 tests
 ```
+- `test/AgentBuyback.fork.t.sol`: 10 tests against real PancakeSwap V2 on a BNB Chain mainnet fork.
+- `test/AgentBuyback.unit.t.sol`: 20 tests with a mock router and hostile tokens (zero output, USDT-style approve, reverting views, a reentrancy attempt) plus 2 fuzz tests (no custody, price ceiling).
+
+| Coverage (`src/AgentBuyback.sol`) | Lines | Statements | Branches | Functions |
+|---|---|---|---|---|
+| | 100% (110/110) | 100% (118/118) | 98.5% (65/66) | 100% (18/18) |
+
+Measured with `FOUNDRY_VIA_IR=false forge coverage --match-contract AgentBuyback --skip src/SCRAutoBuy.sol --skip src/SCRMonthlyBuy.sol --skip "test/SCR*"` (with `--ir-minimum`, branch hits on `require` are mis-attributed). The one branch not credited is the reentrancy lock: `test_reentrancyBlocked` asserts that it fires ("reentrant"), but the tool does not count a revert inside a modifier during a nested call. Slither: 0 high (`audit/slither-AgentBuyback.txt`).
 
 ### MCP server + uAgent (`agent/`)
 ```shell

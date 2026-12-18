@@ -1,0 +1,62 @@
+Multiple frameworks detected: Foundry, solc, Solc-json. Using Foundry (highest priority). Use --compile-force-framework to override.
+'forge clean' running
+'forge config --json' running
+'forge build --build-info --deny never src/AgentBuyback.sol' running
+INFO:Detectors:
+Detector: reentrancy-balance
+Reentrancy in AgentBuyback._swap(address,uint256,address[],uint256,address) (src/AgentBuyback.sol#234-244):
+	External call allowing reentrancy:
+	- router.swapExactTokensForTokensSupportingFeeOnTransferTokens(amountIn,minOut,path,recipient,block.timestamp) (src/AgentBuyback.sol#240)
+	Balance read before the call:
+	- before = IERC20(target).balanceOf(recipient) (src/AgentBuyback.sol#239)
+	Possible stale balance used after the call in a condition:
+	- require(bool,string)(out >= minOut && out > 0,slippage) (src/AgentBuyback.sol#242)
+		- stale variable `out`
+Reentrancy in AgentBuyback.buybackNative(address[],uint256,address,bytes32) (src/AgentBuyback.sol#174-187):
+	External call allowing reentrancy:
+	- router.swapExactETHForTokensSupportingFeeOnTransferTokens{value: msg.value}(minOut,path,recipient,block.timestamp) (src/AgentBuyback.sol#183)
+	Balance read before the call:
+	- before = IERC20(target).balanceOf(recipient) (src/AgentBuyback.sol#182)
+	Possible stale balance used after the call in a condition:
+	- require(bool,string)(out >= minOut && out > 0,slippage) (src/AgentBuyback.sol#185)
+		- stale variable `out`
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#reentrancy-vulnerabilities
+INFO:Detectors:
+Detector: incorrect-equality
+AgentBuyback._approve(address,address,uint256) (src/AgentBuyback.sol#246-255) uses a dangerous strict equality:
+	- require(bool,string)(ok && (ret.length == 0 || abi.decode(ret,(bool))),approve failed) (src/AgentBuyback.sol#253)
+AgentBuyback.execute(uint256,address[],uint256) (src/AgentBuyback.sol#134-154) uses a dangerous strict equality:
+	- p.runsLeft == 0 (src/AgentBuyback.sol#147)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#dangerous-strict-equalities
+INFO:Detectors:
+Detector: missing-zero-check
+AgentBuyback.constructor(address)._router (src/AgentBuyback.sol#83) lacks a zero-check on :
+		- WBNB = IPancakeV2Router(_router).WETH() (src/AgentBuyback.sol#85)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#missing-zero-address-validation
+INFO:Detectors:
+Detector: timestamp
+AgentBuyback.createPlan(address,address,uint128,uint32,uint24,uint40,address,address,uint256) (src/AgentBuyback.sol#99-113) uses timestamp for comparisons
+	Dangerous comparisons:
+	- firstRun < block.timestamp (src/AgentBuyback.sol#108)
+AgentBuyback.cancelPlan(uint256) (src/AgentBuyback.sol#115-121) uses timestamp for comparisons
+	Dangerous comparisons:
+	- require(bool,string)(p.owner == msg.sender,not your plan) (src/AgentBuyback.sol#117)
+	- require(bool,string)(p.active,not active) (src/AgentBuyback.sol#118)
+AgentBuyback.updatePlan(uint256,address,uint256) (src/AgentBuyback.sol#123-129) uses timestamp for comparisons
+	Dangerous comparisons:
+	- require(bool,string)(p.owner == msg.sender,not your plan) (src/AgentBuyback.sol#125)
+AgentBuyback.execute(uint256,address[],uint256) (src/AgentBuyback.sol#134-154) uses timestamp for comparisons
+	Dangerous comparisons:
+	- require(bool,string)(p.active,not active) (src/AgentBuyback.sol#136)
+	- require(bool,string)(msg.sender == p.owner || (p.executor != address(0) && msg.sender == p.executor),not executor) (src/AgentBuyback.sol#137)
+	- require(bool,string)(block.timestamp >= p.nextRun,not due) (src/AgentBuyback.sol#138)
+	- next <= block.timestamp (src/AgentBuyback.sol#142)
+	- p.runsLeft != 0 (src/AgentBuyback.sol#145)
+	- p.runsLeft == 0 (src/AgentBuyback.sol#147)
+AgentBuyback.ready(uint256) (src/AgentBuyback.sol#196-205) uses timestamp for comparisons
+	Dangerous comparisons:
+	- ! p.active || block.timestamp < p.nextRun (src/AgentBuyback.sol#198)
+	- b < p.amount (src/AgentBuyback.sol#200)
+	- a >= p.amount (src/AgentBuyback.sol#203)
+Reference: https://github.com/crytic/slither/wiki/Detector-Documentation#block-timestamp
+INFO:Slither:src/AgentBuyback.sol analyzed (3 contracts with 81 detectors), 10 result(s) found

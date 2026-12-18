@@ -35,6 +35,33 @@ Fork tests cover POL, direct USDC (`test_2_directUSDC`) and a monthly USDC plan 
 | `SCR_REGISTRY_FETCH` | optional command that fetches the registered-wallet list |
 | `SCR_DRY=1` | simulate without sending |
 
+## BNB Chain: Agent Buyback (for Agent Launch tokens)
+
+| Contract | Address (BNB Smart Chain 56) |
+|---|---|
+| `AgentBuyback` | [0x93ef5A4b199bdBa8bf552aB30B17F5767c05B145](https://bscscan.com/address/0x93ef5A4b199bdBa8bf552aB30B17F5767c05B145#code) |
+
+`src/AgentBuyback.sol` is a token-agnostic version for BNB Smart Chain, routed through PancakeSwap V2 (where Agent Launch tokens trade after graduating from the bonding curve).
+
+- **Recurring plans:** `createPlan(payToken, target, amount, interval, runs, firstRun, recipient, executor, maxPriceE18)`. The owner (or an executor agent the owner names) calls `execute(id, path, minOut)` once per interval. The route must start at the pay token and end at the target. `maxPriceE18` is an optional hard price ceiling, so even a careless executor cannot buy at a bad price.
+- **Revenue-triggered buys:** `buyback(...)` / `buybackNative(...)` let an earning agent turn part of each payment into a buyback in one transaction, with a `tag` (e.g. a hashed invoice id).
+- **Proof feed:** every buy emits `Bought(planId, payer, target, payToken, amountIn, amountOut, recipient, tag)`.
+- **Non-custodial:** no balance stays in the contract, and there is no admin, no fee and no upgrade path.
+
+```shell
+forge test --fork-url https://bsc-rpc.publicnode.com --match-contract AgentBuyback -vv
+```
+
+### MCP server + uAgent (`agent/`)
+```shell
+pip install -r agent/requirements.txt
+python agent/mcp_server.py                           # MCP (stdio): quote, create_plan_tx, plan_status,
+                                                        # execute_plan_tx, revenue_buyback_tx, recent_buys, ...
+python agent/uagent.py                               # uAgent + Agent Chat Protocol (ASI:One), mailbox
+python agent/uagent.py --cli "quote 10 USDT FET"       # offline test of the chat commands
+```
+Both are read-only. Write actions are returned as **unsigned** transactions for the user's own wallet to sign.
+
 ## Status
 No external audit yet (planned). Use at your own risk. $SCR is a utility/community token; nothing here is investment advice.
 

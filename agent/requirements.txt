@@ -1,0 +1,4 @@
+web3>=7
+mcp>=1.2
+uagents>=0.27
+uagents-core>=0.4

@@ -29,6 +29,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import buyback_core as core  # noqa: E402
 
+AVATAR_URL = "https://raw.githubusercontent.com/cryptoinvestordwave/scr-auto-buy/main/agent/assets/avatar.png"
+DESCRIPTION = ("Automated token buybacks on BNB Chain: recurring and revenue-triggered buys of Agent Launch "
+               "and PancakeSwap tokens, with on-chain spend limits and a public proof feed. Non-custodial.")
+
 HELP = __doc__.split("Writes come back")[0].split("Plain-text commands")[1].strip(" (case-insensitive):\n")
 
 ADDR = r"(0x[0-9a-fA-F]{40})"
@@ -45,7 +49,7 @@ def handle(text: str) -> str:
     low = t.lower()
     try:
         if not t or low in ("help", "hi", "hello", "?", "start"):
-            return "Agent Buyback on BNB Chain: recurring and revenue-triggered token buybacks with on-chain limits.\n\n" + HELP
+            return "Strategic Crypto Reserve Buyback Agent (BNB Chain): recurring and revenue-triggered token buybacks with on-chain limits.\n\n" + HELP
         if low == "contract":
             return _j({"contract": core.CONTRACT, "chainId": core.CHAIN_ID,
                        "source": "https://github.com/cryptoinvestordwave/scr-auto-buy"})
@@ -92,12 +96,12 @@ def build_agent():
         os.close(fd)
     seed = open(seed_file).read().strip()
 
-    agent = Agent(name="agent-buyback", seed=seed, port=int(os.environ.get("AB_AGENT_PORT", "8011")),
+    agent = Agent(name="Strategic Crypto Reserve", seed=seed, port=int(os.environ.get("AB_AGENT_PORT", "8011")),
                   mailbox=True, publish_agent_details=True,
                   host=os.environ.get("AB_AGENT_HOST", "127.0.0.1"),  # local only; Agentverse reaches us via mailbox
                   readme_path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "AGENT_README.md"),
-                  description="Recurring and revenue-triggered buybacks of Agent Launch tokens on BNB Chain, "
-                              "with on-chain spend limits and a public proof feed. Returns unsigned transactions.")
+                  avatar_url=AVATAR_URL,
+                  description=DESCRIPTION)
     chat = Protocol(spec=chat_protocol_spec)
 
     @chat.on_message(ChatMessage)

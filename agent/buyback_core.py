@@ -7,6 +7,7 @@ Config (environment):
   AB_RPC       BNB Chain RPC (default https://bsc-rpc.publicnode.com)
   AB_CONTRACT  AgentBuyback address (default: BSC mainnet deployment)
   AB_CHAIN_ID  56 (mainnet) or 97 (testnet)
+  AB_FEED_FILE optional JSON ledger written by `indexer.py` (free RPCs keep only ~1 hour of logs)
 """
 from __future__ import annotations
 
@@ -20,7 +21,9 @@ RPC = os.environ.get("AB_RPC", "https://bsc-rpc.publicnode.com")
 CHAIN_ID = int(os.environ.get("AB_CHAIN_ID", "56"))
 # AgentBuyback on BNB Smart Chain mainnet (verified on BscScan + Sourcify)
 MAINNET_CONTRACT = "0x93ef5A4b199bdBa8bf552aB30B17F5767c05B145"
+MAINNET_DEPLOY_BLOCK = 140149027
 CONTRACT = os.environ.get("AB_CONTRACT", MAINNET_CONTRACT if CHAIN_ID == 56 else "")
+FEED_FILE = os.environ.get("AB_FEED_FILE", "")
 EXPLORER = "https://bscscan.com" if CHAIN_ID == 56 else "https://testnet.bscscan.com"
 
 # Well-known BNB Chain mainnet tokens (route hubs + friendly names)
@@ -261,6 +264,8 @@ def recent_buys(target: str = "", limit: int = 20, lookback_blocks: int = 200_00
     ev = c.events.Bought()
     latest = w3.eth.block_number
     lo = max(0, latest - int(lookback_blocks))
+    if c.address.lower() == MAINNET_CONTRACT.lower() and CHAIN_ID == 56:
+        lo = max(lo, MAINNET_DEPLOY_BLOCK)  # nothing to find before the deployment
     topics = ["0x" + Web3.keccak(
         text="Bought(uint256,address,address,address,uint256,uint256,address,bytes32)").hex().removeprefix("0x")]
     if target:
@@ -273,14 +278,33 @@ def recent_buys(target: str = "", limit: int = 20, lookback_blocks: int = 200_00
             chunk_logs = w3.eth.get_logs({"address": c.address, "fromBlock": start, "toBlock": hi, "topics": topics})
             logs += chunk_logs[::-1]  # newest first
         except Exception as e:  # noqa: BLE001
+            if logs or hi < latest:  # public RPCs prune old logs: return what we have
+                lo = hi + 1
+                break
             raise BuybackError(f"log query failed ({e}); try a smaller lookback")
         hi = start - 1
-    out = []
-    for lg in logs[:limit]:
-        a = ev.process_log(lg)["args"]
-        out.append({"planId": "instant" if a["planId"] == INSTANT else a["planId"], "payer": a["payer"],
-                    "paid": fmt(a["payToken"], a["amountIn"]), "bought": fmt(a["target"], a["amountOut"]),
-                    "recipient": a["recipient"], "block": lg["blockNumber"],
-                    "tx": "0x" + lg["transactionHash"].hex().removeprefix("0x"),
-                    "explorer": f"{EXPLORER}/tx/0x{lg['transactionHash'].hex().removeprefix('0x')}"})
-    return {"buys": out, "count": len(out), "scannedFromBlock": max(lo, hi + 1), "toBlock": latest}
+    out = [decode_log(ev, lg) for lg in logs]
+    seen = {b["tx"] + str(b["logIndex"]) for b in out}
+    for b in load_ledger():
+        if (not target or b["target"].lower() == addr(target).lower()) and b["tx"] + str(b["logIndex"]) not in seen:
+            out.append(b)
+    out.sort(key=lambda b: (b["block"], b["logIndex"]), reverse=True)
+    return {"buys": out[:limit], "count": min(len(out), limit), "liveScanFromBlock": max(lo, hi + 1), "toBlock": latest,
+            "ledger": bool(FEED_FILE)}
+
+
+def decode_log(ev, lg) -> dict:
+    a = ev.process_log(lg)["args"]
+    txh = "0x" + lg["transactionHash"].hex().removeprefix("0x")
+    return {"planId": "instant" if a["planId"] == INSTANT else a["planId"], "payer": a["payer"],
+            "target": a["target"], "paid": fmt(a["payToken"], a["amountIn"]), "bought": fmt(a["target"], a["amountOut"]),
+            "recipient": a["recipient"], "block": lg["blockNumber"], "logIndex": lg["logIndex"],
+            "tx": txh, "explorer": f"{EXPLORER}/tx/{txh}"}
+
+
+def load_ledger() -> list[dict]:
+    if not FEED_FILE or not os.path.exists(FEED_FILE):
+        return []
+    import json
+    with open(FEED_FILE) as f:
+        return json.load(f).get("buys", [])

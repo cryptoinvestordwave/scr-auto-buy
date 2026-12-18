@@ -93,7 +93,11 @@ def build_agent():
     seed = open(seed_file).read().strip()
 
     agent = Agent(name="agent-buyback", seed=seed, port=int(os.environ.get("AB_AGENT_PORT", "8011")),
-                  mailbox=True, publish_agent_details=True)
+                  mailbox=True, publish_agent_details=True,
+                  host=os.environ.get("AB_AGENT_HOST", "127.0.0.1"),  # local only; Agentverse reaches us via mailbox
+                  readme_path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "AGENT_README.md"),
+                  description="Recurring and revenue-triggered buybacks of Agent Launch tokens on BNB Chain, "
+                              "with on-chain spend limits and a public proof feed. Returns unsigned transactions.")
     chat = Protocol(spec=chat_protocol_spec)
 
     @chat.on_message(ChatMessage)

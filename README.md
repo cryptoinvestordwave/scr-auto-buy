@@ -62,6 +62,10 @@ python agent/uagent.py --cli "quote 10 USDT FET"       # offline test of the cha
 ```
 Both are read-only. Write actions are returned as **unsigned** transactions for the user's own wallet to sign.
 
+- **Live uAgent on Agentverse:** `agent1qvll7f9gntrhakv400uklva2q2r4ynag4ssamn6qywlh3lv3yplfkyx98km` (mailbox, Agent Chat Protocol, reachable from ASI:One).
+- **Proof feed:** free BNB Chain RPCs keep only about an hour of logs, so `agent/indexer.py` (run every 10 minutes) saves every `Bought` event to a JSON ledger (`AB_FEED_FILE`), and the feed merges the ledger with live logs.
+- **First mainnet buy (proof):** 0.001 BNB → 176,215 CLIP (ClipMind, an Agent Launch token) via WBNB → FET → CLIP, tx [0x34c9ca76…f453c](https://bscscan.com/tx/0x34c9ca767e51a90943e304da75a8fefc35043891c818d06af05b7b6b2ccf453c).
+
 ## Status
 No external audit yet (planned). Use at your own risk. $SCR is a utility/community token; nothing here is investment advice.
 

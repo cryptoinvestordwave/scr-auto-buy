@@ -11,7 +11,15 @@ This agent sets up **automated token buybacks** on BNB Chain: recurring buys (fo
 - **Owner controls:** only the owner, or an executor the owner names, can trigger a run. The route is locked to the plan's target token, an optional price ceiling blocks bad fills, and you can cancel any time.
 
 ## How to use it
-Send a plain-text command:
+Ask in plain English, for example:
+
+- "How much FET do I get for 10 USDT?"
+- "Buy 10 USDT of FET every week for 0xYourWallet, 4 times"
+- "Buy back CLIP with 0.05 BNB from 0xYourWallet"
+- "Show my plans 0xYourWallet", "Cancel plan 3", "Show recent buybacks"
+- "Is this safe?", "What are the fees?", "Which tokens do you support?"
+
+Graduated Agent Launch tokens can be named by symbol (e.g. CLIP). Or use an exact command:
 
 ```
 quote 10 USDT FET
@@ -38,7 +46,7 @@ Tokens can be given as addresses or as the symbols USDT, USDC, BNB, WBNB, FET or
 ## Limitations
 - BNB Chain (BSC) mainnet only, routed through PancakeSwap V2.
 - Tokens still on the Agent Launch **bonding curve** (before graduation) are not supported yet. Graduated tokens route via FET.
-- Commands are fixed text patterns; free-form questions get the help text.
+- Plain-English understanding is rule-based (no AI model): it handles common phrasings of buys, plans, quotes, status and questions. If a sentence isn't understood, it replies with examples, and the exact commands always work.
 - The contract has had automated analysis (Slither: 0 high) and BNB Chain fork tests, but no external audit yet. Start with small amounts.
 
 ## Contract and source

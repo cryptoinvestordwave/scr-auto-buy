@@ -1,6 +1,6 @@
 """Agent Buyback uAgent (Fetch.ai uAgents + Agent Chat Protocol, discoverable from ASI:One).
 
-Plain-text commands (case-insensitive):
+Understands plain English (agent/nl.py), plus exact commands (case-insensitive):
   help
   quote 10 USDT <token>
   plan <owner> 10 USDT <token> every 7 days [runs 4] [to <recipient>] [executor <addr>] [max <price>]
@@ -28,12 +28,13 @@ from uuid import uuid4
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import buyback_core as core  # noqa: E402
+import nl  # noqa: E402
 
 AVATAR_URL = "https://raw.githubusercontent.com/cryptoinvestordwave/scr-auto-buy/main/agent/assets/avatar.png"
 DESCRIPTION = ("Automated token buybacks on BNB Chain: recurring and revenue-triggered buys of Agent Launch "
                "and PancakeSwap tokens, with on-chain spend limits and a public proof feed. Non-custodial.")
 
-HELP = __doc__.split("Writes come back")[0].split("Plain-text commands")[1].strip(" (case-insensitive):\n")
+HELP = __doc__.split("Writes come back")[0].split("exact commands (case-insensitive):")[1].strip("\n")
 
 ADDR = r"(0x[0-9a-fA-F]{40})"
 TOK = r"(0x[0-9a-fA-F]{40}|[A-Za-z]{2,10})"
@@ -44,17 +45,31 @@ def _j(x) -> str:
     return "```json\n" + json.dumps(x, indent=1, default=str) + "\n```"
 
 
-def handle(text: str) -> str:
+def _plan_line(p: dict) -> str:
+    state = "active" if p["active"] else "ended/cancelled"
+    every = p["intervalDays"]
+    ev = f"{every * 24:g} hours" if every < 1 else ({1: "day", 7: "week", 30: "month"}.get(every) or f"{every:g} days")
+    left = p["runsLeft"] if isinstance(p["runsLeft"], str) else f"{p['runsLeft']} run(s) left"
+    nxt = ("ready to run now" if p["ready"] else f"next run {p['nextRunUtc']}") if p["active"] else "no further runs"
+    return (f"- **Plan #{p['id']}** ({state}): {p['amount']} -> {p['targetSymbol']} every {ev}, {p['runsDone']} done, "
+            f"{left}; {nxt}. Tokens go to {p['recipient']}.")
+
+
+def handle(text: str, _nl: bool = True) -> str:
     t = " ".join(text.strip().split())
+    t = re.sub(r"^@\w+[\s,:]*", "", t)  # "@scrbuyback quote ..."
     low = t.lower()
     try:
-        if not t or low in ("help", "hi", "hello", "?", "start"):
-            return "Strategic Crypto Reserve Buyback Agent (BNB Chain): recurring and revenue-triggered token buybacks with on-chain limits.\n\n" + HELP
+        if not t or low in ("help", "commands", "?", "/help"):
+            return ("Strategic Crypto Reserve Buyback Agent (BNB Chain): recurring and revenue-triggered token "
+                    "buybacks with on-chain limits. Ask in plain English, or use a command:\n\n" + HELP)
         if low == "contract":
             return _j({"contract": core.CONTRACT, "chainId": core.CHAIN_ID,
                        "source": "https://github.com/cryptoinvestordwave/scr-auto-buy"})
         if m := re.fullmatch(rf"quote {NUM} {TOK} (?:of |for |to )?{TOK}", t, re.I):
-            return _j(core.quote(m[2], m[3], m[1]))
+            q = core.quote(m[2], m[3], m[1])
+            return (f"{q['amountIn']} buys about **{q['quotedOut']}** right now (minimum {q['minOut97']} after the "
+                    f"3% slippage guard). Route: {q['route']} on PancakeSwap V2.")
         if m := re.fullmatch(rf"plan {ADDR} {NUM} {TOK} (?:of |for |into )?{TOK} every {NUM} (hours?|days?|weeks?)(.*)", t, re.I):
             unit = m[6].lower()
             days = float(m[5]) * (1 / 24 if unit.startswith("hour") else 7 if unit.startswith("week") else 1)
@@ -67,15 +82,30 @@ def handle(text: str) -> str:
             return res["summary"] + "\nSign these with the owner wallet, in order:\n" + _j(res["transactions"])
         if m := re.fullmatch(rf"status (\d+|{ADDR})", t, re.I):
             v = m[1]
-            return _j(core.plan_status(int(v)) if v.isdigit() else core.plan_status(owner=v))
+            st = core.plan_status(int(v)) if v.isdigit() else core.plan_status(owner=v)
+            if not st["plans"]:
+                return "No plans found for that wallet yet. Create one with e.g. \"buy 10 USDT of FET every week for 0xYourWallet\"."
+            return "\n".join(_plan_line(p) for p in st["plans"])
         if m := re.fullmatch(r"execute (\d+)", t, re.I):
             return _j(core.execute_tx(int(m[1])))
         if m := re.fullmatch(rf"buyback {ADDR} {NUM} {TOK} (?:of |for |into )?{TOK}(?: tag (.+))?", t, re.I):
             return _j(core.buyback_txs(m[1], m[3], m[4], m[2], tag=m[5] or ""))
         if m := re.fullmatch(rf"buys(?: {TOK})?", t, re.I):
-            return _j(core.recent_buys(m[1] or "", limit=10))
+            fb = core.recent_buys(m[1] or "", limit=10)
+            if not fb["buys"]:
+                return "No buybacks recorded yet" + (" for that token." if m[1] else ".")
+            lines = [f"- {b['paid']} -> **{b['bought']}** ({'one-off' if b['planId'] == 'instant' else 'plan #' + str(b['planId'])}), "
+                     f"block {b['block']}: {b['explorer']}" for b in fb["buys"]]
+            return f"Latest {len(lines)} on-chain buyback(s):\n" + "\n".join(lines)
         if m := re.fullmatch(r"cancel (\d+)", t, re.I):
             return "Send this from the plan owner wallet:\n" + _j(core.cancel_plan_tx(int(m[1])))
+        if _nl:
+            kind, out = nl.interpret(t)
+            if kind != "cmd":
+                return out
+            cmd, _, hint = out.partition("\nHINT:")
+            res = handle(cmd, _nl=False)
+            return res + ("\n\n" + hint if hint and not res.startswith("Error") else "")
         return "Sorry, I did not understand that.\n\n" + HELP
     except core.BuybackError as e:
         return f"Error: {e}"

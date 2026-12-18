@@ -99,9 +99,34 @@ def contract():
     return w3.eth.contract(address=Web3.to_checksum_address(CONTRACT), abi=AB_ABI)
 
 
+_AL_CACHE: dict = {"t": 0.0, "map": {}}
+
+
+def agent_launch_symbols() -> dict:
+    """Graduated Agent Launch tokens on BSC: SYMBOL -> address (cached 1 hour, best effort)."""
+    import json as _json
+    import urllib.request as _ur
+    if time.time() - _AL_CACHE["t"] < 3600 and _AL_CACHE["map"]:
+        return _AL_CACHE["map"]
+    try:
+        req = _ur.Request("https://agent-launch.ai/api/tokens?listed=true&limit=200",
+                          headers={"User-Agent": "scr-buyback-agent/1.0", "Accept": "application/json"})
+        data = _json.loads(_ur.urlopen(req, timeout=10).read())
+        m = {}
+        for t in data.get("tokens", []):
+            if str(t.get("chain_id")) == "56" and t.get("listed") and t.get("address") and t.get("symbol"):
+                m.setdefault(t["symbol"].upper(), t["address"])
+        _AL_CACHE.update(t=time.time(), map=m)
+    except Exception:  # noqa: BLE001 - offline / API change: fall back to known symbols
+        pass
+    return _AL_CACHE["map"]
+
+
 def addr(x: str) -> str:
     if x and x.upper() in KNOWN:
         return KNOWN[x.upper()]
+    if x and not x.startswith("0x") and (a := agent_launch_symbols().get(x.upper().lstrip("$"))):
+        return Web3.to_checksum_address(a)
     if not x or not Web3.is_address(x):
         raise BuybackError(f"not an address or known symbol: {x!r}")
     return Web3.to_checksum_address(x)
@@ -209,8 +234,16 @@ def _plan_dict(pid: int, p) -> dict:
             "executor": executor if int(executor, 16) else "owner only", "maxPriceE18": str(maxp)}
 
 
+def _check_plan(c, pid: int) -> None:
+    n = c.functions.planCount().call()
+    if pid < 0 or pid >= n:
+        raise BuybackError(f"plan #{pid} does not exist (plans so far: {n}; numbers start at 0)")
+
+
 def plan_status(plan_id: int | None = None, owner: str = "") -> dict:
     c = contract()
+    if plan_id is not None:
+        _check_plan(c, int(plan_id))
     ids = [int(plan_id)] if plan_id is not None else list(c.functions.plansOf(addr(owner)).call())
     out = []
     for i in ids:
@@ -222,12 +255,14 @@ def plan_status(plan_id: int | None = None, owner: str = "") -> dict:
 
 def cancel_plan_tx(plan_id: int) -> dict:
     c = contract()
+    _check_plan(c, int(plan_id))
     return _tx(c.address, c.encode_abi("cancelPlan", [int(plan_id)]), note=f"cancel plan #{plan_id} (owner only)")
 
 
 def execute_tx(plan_id: int) -> dict:
     """Unsigned execute() for the plan owner/executor, with best route and 97% minOut."""
     c = contract()
+    _check_plan(c, int(plan_id))
     p = c.functions.plans(int(plan_id)).call()
     path, out = best_route(p[5], p[8], p[6])
     return {**_tx(c.address, c.encode_abi("execute", [int(plan_id), path, min_out(out)]),

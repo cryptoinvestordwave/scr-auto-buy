@@ -87,6 +87,11 @@ AB_ABI = [
 INSTANT = 2**256 - 1
 
 w3 = Web3(Web3.HTTPProvider(RPC, request_kwargs={"timeout": 20}))
+try:  # BNB Chain blocks carry a long extraData field (PoSA); web3 needs this middleware to read them
+    from web3.middleware import ExtraDataToPOAMiddleware
+    w3.middleware_onion.inject(ExtraDataToPOAMiddleware, layer=0)
+except ImportError:  # very old web3
+    pass
 
 
 class BuybackError(ValueError):

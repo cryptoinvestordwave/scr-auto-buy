@@ -46,6 +46,7 @@ Fork tests cover POL, direct USDC (`test_2_directUSDC`) and a monthly USDC plan 
 - **Recurring plans:** `createPlan(payToken, target, amount, interval, runs, firstRun, recipient, executor, maxPriceE18)`. The owner (or an executor agent the owner names) calls `execute(id, path, minOut)` once per interval. The route must start at the pay token and end at the target. `maxPriceE18` is an optional hard price ceiling, so even a careless executor cannot buy at a bad price.
 - **Revenue-triggered buys:** `buyback(...)` / `buybackNative(...)` let an earning agent turn part of each payment into a buyback in one transaction, with a `tag` (e.g. a hashed invoice id).
 - **Proof feed:** every buy emits `Bought(planId, payer, target, payToken, amountIn, amountOut, recipient, tag)`.
+- **Optional keeper:** `agent/keeper.py` runs due plans whose owner named the keeper as `executor`. It reads a pause/skip control file (`AB_CONTROL_FILE`) and simulates each run before sending, so a failing plan costs no gas. After 3 failures it waits 6 hours, it caps runs per pass (`AB_MAX_RUNS`), and it writes a status file (`AB_STATUS_FILE`). It can only trigger runs the owner already allowed on-chain; owners can remove it with `updatePlan` or cancel. Web UI: [strategiccryptoreserve.ca/agent-buyback.html](https://strategiccryptoreserve.ca/agent-buyback.html).
 - **Non-custodial:** no balance stays in the contract, and there is no admin, no fee and no upgrade path.
 
 ```shell

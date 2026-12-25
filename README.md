@@ -61,18 +61,29 @@ forge test --fork-url https://bsc-rpc.publicnode.com --match-contract AgentBuyba
 
 Measured with `FOUNDRY_VIA_IR=false forge coverage --match-contract AgentBuyback --skip src/SCRAutoBuy.sol --skip src/SCRMonthlyBuy.sol --skip "test/SCR*"` (with `--ir-minimum`, branch hits on `require` are mis-attributed). The one branch not credited is the reentrancy lock: `test_reentrancyBlocked` asserts that it fires ("reentrant"), but the tool does not count a revert inside a modifier during a nested call. Slither: 0 high (`audit/slither-AgentBuyback.txt`).
 
-### MCP server + uAgent (`agent/`)
+### Demo video
+[Watch the demo (2:26)](https://github.com/cryptoinvestordwave/scr-auto-buy/releases/download/v0.1.0/agent-buyback-demo.mp4): chat, plan, executed buy, proof. The web app scenes use a demo wallet on a private fork of BNB Chain; the proof transactions are real mainnet ones.
+
+### Install the MCP server
+```shell
+pip install https://github.com/cryptoinvestordwave/scr-auto-buy/releases/download/v0.1.0/agent_buyback_mcp-0.1.0-py3-none-any.whl
+claude mcp add agent-buyback -- agent-buyback-mcp
+```
+Details, tools and settings: [agent/MCP_README.md](agent/MCP_README.md). MCP Registry name: `io.github.cryptoinvestordwave/agent-buyback`.
+
+### MCP server + uAgent from a clone (`agent/`)
 ```shell
 pip install -r agent/requirements.txt
 python agent/mcp_server.py                           # MCP (stdio): quote, create_plan_tx, plan_status,
                                                         # execute_plan_tx, revenue_buyback_tx, recent_buys, ...
 python agent/uagent.py                               # uAgent + Agent Chat Protocol (ASI:One), mailbox
 python agent/uagent.py --cli "quote 10 USDT FET"       # offline test of the chat commands
+python -m unittest discover -s agent -p "test_*.py"   # agent tests (no network needed)
 ```
 Both are read-only. Write actions are returned as **unsigned** transactions for the user's own wallet to sign.
 
 - **Live uAgent on Agentverse:** `agent1qvll7f9gntrhakv400uklva2q2r4ynag4ssamn6qywlh3lv3yplfkyx98km` (mailbox, Agent Chat Protocol, reachable from ASI:One).
-- **Proof feed:** free BNB Chain RPCs keep only about an hour of logs, so `agent/indexer.py` (run every 10 minutes) saves every `Bought` event to a JSON ledger (`AB_FEED_FILE`), and the feed merges the ledger with live logs.
+- **Proof feed:** free BNB Chain RPCs keep only about an hour of logs, so `agent/indexer.py` (run every 10 minutes) saves every `Bought` event to a JSON ledger (`AB_FEED_FILE`), and the feed merges the ledger with live logs. Without a local ledger, the tools read the project's public one (`AB_FEED_URL`).
 - **First mainnet buy (proof):** 0.001 BNB → 176,215 CLIP (ClipMind, an Agent Launch token) via WBNB → FET → CLIP, tx [0x34c9ca76…f453c](https://bscscan.com/tx/0x34c9ca767e51a90943e304da75a8fefc35043891c818d06af05b7b6b2ccf453c).
 
 ## Status

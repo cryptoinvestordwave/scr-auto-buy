@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-buyback-mcp"
+version = "0.1.0"
+description = "MCP server for recurring and revenue-triggered token buybacks on BNB Chain. Returns unsigned transactions; never holds keys."
+readme = "MCP_README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+authors = [{ name = "Strategic Crypto Reserve" }]
+keywords = ["mcp", "bnb-chain", "buyback", "pancakeswap", "agent-launch", "fetch-ai"]
+dependencies = ["web3>=7", "mcp>=1.2"]
+
+[project.optional-dependencies]
+uagent = ["uagents>=0.27", "uagents-core>=0.4"]
+
+[project.urls]
+Homepage = "https://strategiccryptoreserve.ca/agent-buyback.html"
+Repository = "https://github.com/cryptoinvestordwave/scr-auto-buy"
+
+[project.scripts]
+agent-buyback-mcp = "agent_buyback_mcp.mcp_server:main"
+
+[tool.setuptools]
+packages = ["agent_buyback_mcp"]
+package-dir = { "agent_buyback_mcp" = "." }
+include-package-data = false

@@ -90,8 +90,10 @@ def resolve_token(word: str) -> str | None:
 
 
 def _is_contract(a: str) -> bool:
+    """True for contracts. An EIP-7702 smart wallet also has code (0xef0100 + delegate), but it is a wallet."""
     try:
-        return len(core.w3.eth.get_code(core.Web3.to_checksum_address(a))) > 0
+        code = bytes(core.w3.eth.get_code(core.Web3.to_checksum_address(a)))
+        return len(code) > 0 and not (len(code) == 23 and code.startswith(b"\xef\x01\x00"))
     except Exception:  # noqa: BLE001
         return False
 

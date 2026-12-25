@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.cryptoinvestordwave/agent-buyback",
+  "title": "Agent Buyback (BNB Chain)",
+  "description": "Recurring and revenue-triggered token buybacks on BNB Chain. Unsigned transactions, no keys held.",
+  "version": "0.1.0",
+  "websiteUrl": "https://strategiccryptoreserve.ca/agent-buyback.html",
+  "repository": {
+    "url": "https://github.com/cryptoinvestordwave/scr-auto-buy",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/cryptoinvestordwave/scr-auto-buy/releases/download/v0.1.0/agent-buyback-mcp-0.1.0.mcpb",
+      "version": "0.1.0",
+      "fileSha256": "f02988810517f492ecc61ba5ca6c032589db93eed3549b5ce5d3ff4daa07c7b3",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

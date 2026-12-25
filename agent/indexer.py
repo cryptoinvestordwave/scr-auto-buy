@@ -11,12 +11,26 @@ import json
 import os
 import sys
 import tempfile
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import buyback_core as core  # noqa: E402
 
 WINDOW = 2_500   # blocks the free RPC still serves (~20 min at 0.45 s blocks, with margin)
 CHUNK = 500
+HEAD_TRIES = 6   # the RPC is load-balanced: the node answering get_logs can be a block or more behind
+HEAD_WAIT = 2    # seconds between tries
+
+
+def get_logs(params: dict) -> list:
+    """eth_getLogs, waiting for a lagging node to reach toBlock. Any other error is raised at once."""
+    for n in range(1, HEAD_TRIES + 1):
+        try:
+            return core.w3.eth.get_logs(params)
+        except Exception as e:
+            if "beyond current head" not in str(e) or n == HEAD_TRIES:
+                raise
+            time.sleep(HEAD_WAIT)
 
 
 def main() -> int:
@@ -37,7 +51,7 @@ def main() -> int:
     new = 0
     for lo in range(start, latest + 1, CHUNK):
         hi = min(lo + CHUNK - 1, latest)
-        for lg in core.w3.eth.get_logs({"address": c.address, "fromBlock": lo, "toBlock": hi, "topics": [topic]}):
+        for lg in get_logs({"address": c.address, "fromBlock": lo, "toBlock": hi, "topics": [topic]}):
             b = core.decode_log(ev, lg)
             if b["tx"] + str(b["logIndex"]) not in known:
                 led["buys"].append(b)

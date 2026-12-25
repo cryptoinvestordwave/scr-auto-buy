@@ -3,8 +3,9 @@
 Tools for Claude, ChatGPT or any MCP client to set up and inspect token buybacks on BNB Chain.
 Read-only + unsigned transactions: the server never holds a private key.
 
-Run:   python agent/mcp_server.py   (AB_CONTRACT overrides the mainnet default)
-Claude Code:  claude mcp add agent-buyback -- python /path/to/agent/mcp_server.py
+Run:   agent-buyback-mcp            (installed package)
+       python agent/mcp_server.py   (from a clone; AB_CONTRACT overrides the mainnet default)
+Claude Code:  claude mcp add agent-buyback -- agent-buyback-mcp
 """
 from __future__ import annotations
 
@@ -89,5 +90,9 @@ def contract_info() -> dict:
             "source": "https://github.com/cryptoinvestordwave/scr-auto-buy"}
 
 
-if __name__ == "__main__":
+def main() -> None:
     mcp.run()
+
+
+if __name__ == "__main__":
+    main()

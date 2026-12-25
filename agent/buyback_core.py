@@ -8,6 +8,8 @@ Config (environment):
   AB_CONTRACT  AgentBuyback address (default: BSC mainnet deployment)
   AB_CHAIN_ID  56 (mainnet) or 97 (testnet)
   AB_FEED_FILE optional JSON ledger written by `indexer.py` (free RPCs keep only ~1 hour of logs)
+  AB_FEED_URL  public JSON ledger used when AB_FEED_FILE is not set (default for the mainnet contract:
+               the project's own feed; set it to an empty string to use live logs only)
 """
 from __future__ import annotations
 
@@ -24,6 +26,8 @@ MAINNET_CONTRACT = "0x93ef5A4b199bdBa8bf552aB30B17F5767c05B145"
 MAINNET_DEPLOY_BLOCK = 140149027
 CONTRACT = os.environ.get("AB_CONTRACT", MAINNET_CONTRACT if CHAIN_ID == 56 else "")
 FEED_FILE = os.environ.get("AB_FEED_FILE", "")
+FEED_URL = os.environ.get("AB_FEED_URL", "https://strategiccryptoreserve.ca/agent-buyback-buys.json"
+                          if CHAIN_ID == 56 and CONTRACT.lower() == MAINNET_CONTRACT.lower() else "")
 EXPLORER = "https://bscscan.com" if CHAIN_ID == 56 else "https://testnet.bscscan.com"
 
 # Well-known BNB Chain mainnet tokens (route hubs + friendly names)
@@ -327,27 +331,34 @@ def recent_buys(target: str = "", limit: int = 20, lookback_blocks: int = 200_00
         text="Bought(uint256,address,address,address,uint256,uint256,address,bytes32)").hex().removeprefix("0x")]
     if target:
         topics += [None, None, "0x" + addr(target)[2:].lower().rjust(64, "0")]
-    logs = []
+    logs, live = [], True
+    ledger = load_ledger()
     hi = latest
     while hi >= lo and len(logs) < limit:
         start = max(lo, hi - chunk + 1)
         try:
-            chunk_logs = w3.eth.get_logs({"address": c.address, "fromBlock": start, "toBlock": hi, "topics": topics})
+            chunk_logs = w3.eth.get_logs({"address": c.address, "fromBlock": start,
+                                         # load-balanced RPCs: the node answering here can be a block behind `latest`,
+                                         # and rejects an explicit block above its own head
+                                         "toBlock": "latest" if hi == latest else hi, "topics": topics})
             logs += chunk_logs[::-1]  # newest first
         except Exception as e:  # noqa: BLE001
             if logs or hi < latest:  # public RPCs prune old logs: return what we have
                 lo = hi + 1
                 break
+            if ledger:  # the live scan failed, but the ledger still has the history
+                lo, live = latest + 1, False
+                break
             raise BuybackError(f"log query failed ({e}); try a smaller lookback")
         hi = start - 1
     out = [decode_log(ev, lg) for lg in logs]
     seen = {b["tx"] + str(b["logIndex"]) for b in out}
-    for b in load_ledger():
+    for b in ledger:
         if (not target or b["target"].lower() == addr(target).lower()) and b["tx"] + str(b["logIndex"]) not in seen:
             out.append(b)
     out.sort(key=lambda b: (b["block"], b["logIndex"]), reverse=True)
     return {"buys": out[:limit], "count": min(len(out), limit), "liveScanFromBlock": max(lo, hi + 1), "toBlock": latest,
-            "ledger": bool(FEED_FILE)}
+            "ledger": bool(ledger), "liveScan": live}
 
 
 def decode_log(ev, lg) -> dict:
@@ -360,8 +371,20 @@ def decode_log(ev, lg) -> dict:
 
 
 def load_ledger() -> list[dict]:
-    if not FEED_FILE or not os.path.exists(FEED_FILE):
-        return []
+    """Past buys from the local ledger, or from the public one. Every entry carries its tx hash to check on-chain."""
     import json
-    with open(FEED_FILE) as f:
-        return json.load(f).get("buys", [])
+    if FEED_FILE:
+        if not os.path.exists(FEED_FILE):
+            return []
+        with open(FEED_FILE) as f:
+            return json.load(f).get("buys", [])
+    if not FEED_URL:
+        return []
+    import urllib.request
+    try:
+        req = urllib.request.Request(FEED_URL, headers={"User-Agent": "agent-buyback-mcp"})
+        with urllib.request.urlopen(req, timeout=8) as f:
+            led = json.load(f)
+        return led.get("buys", []) if str(led.get("contract", "")).lower() == CONTRACT.lower() else []
+    except Exception:  # noqa: BLE001 - the feed is a convenience: live logs still work without it
+        return []

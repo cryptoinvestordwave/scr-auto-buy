@@ -1,0 +1,29 @@
+{
+  "manifest_version": "0.4",
+  "name": "agent-buyback-mcp",
+  "display_name": "Agent Buyback (BNB Chain)",
+  "version": "0.1.0",
+  "description": "Recurring and revenue-triggered token buybacks on BNB Chain. Returns unsigned transactions; never holds keys.",
+  "author": { "name": "Strategic Crypto Reserve", "url": "https://strategiccryptoreserve.ca" },
+  "repository": { "type": "git", "url": "https://github.com/cryptoinvestordwave/scr-auto-buy" },
+  "homepage": "https://strategiccryptoreserve.ca/agent-buyback.html",
+  "icon": "icon.png",
+  "server": {
+    "type": "uv",
+    "entry_point": "src/mcp_server.py",
+    "mcp_config": { "command": "uv", "args": ["run", "--directory", "${__dirname}", "src/mcp_server.py"] }
+  },
+  "tools": [
+    { "name": "quote", "description": "Best route and expected output" },
+    { "name": "create_plan_tx", "description": "Unsigned transactions for a recurring buyback" },
+    { "name": "plan_status", "description": "Status of a plan or of a wallet's plans" },
+    { "name": "execute_plan_tx", "description": "Unsigned run of a due plan" },
+    { "name": "cancel_plan_tx", "description": "Unsigned cancel" },
+    { "name": "revenue_buyback_tx", "description": "Unsigned one-off buyback" },
+    { "name": "recent_buys", "description": "Past buys with transaction hashes" },
+    { "name": "contract_info", "description": "Contract address, chain and source" }
+  ],
+  "compatibility": { "platforms": ["darwin", "linux", "win32"], "runtimes": { "python": ">=3.10" } },
+  "keywords": ["bnb-chain", "buyback", "pancakeswap", "agent-launch"],
+  "license": "Apache-2.0"
+}

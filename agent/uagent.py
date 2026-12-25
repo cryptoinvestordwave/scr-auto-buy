@@ -50,8 +50,8 @@ def _plan_line(p: dict) -> str:
     ev = core.fmt_interval(p["intervalDays"])
     left = p["runsLeft"] if isinstance(p["runsLeft"], str) else f"{p['runsLeft']} run(s) left"
     nxt = ("ready to run now" if p["ready"] else f"next run {p['nextRunUtc']}") if p["active"] else "no further runs"
-    return (f"- **Plan #{p['id']}** ({state}): {p['amount']} -> {p['targetSymbol']} every {ev}, {p['runsDone']} done, "
-            f"{left}; {nxt}. Tokens go to {p['recipient']}.")
+    done = f"{p['runsDone']} done, {left}" if p["active"] else f"{p['runsDone']} run(s) done"
+    return (f"- **Plan #{p['id']}** ({state}): {p['amount']} -> {p['targetSymbol']} every {ev}, {done}; {nxt}. Tokens go to {p['recipient']}.")
 
 
 def handle(text: str, _nl: bool = True) -> str:

@@ -62,7 +62,7 @@ forge test --fork-url https://bsc-rpc.publicnode.com --match-contract AgentBuyba
 Measured with `FOUNDRY_VIA_IR=false forge coverage --match-contract AgentBuyback --skip src/SCRAutoBuy.sol --skip src/SCRMonthlyBuy.sol --skip "test/SCR*"` (with `--ir-minimum`, branch hits on `require` are mis-attributed). The one branch not credited is the reentrancy lock: `test_reentrancyBlocked` asserts that it fires ("reentrant"), but the tool does not count a revert inside a modifier during a nested call. Slither: 0 high (`audit/slither-AgentBuyback.txt`).
 
 ### Demo video
-[Watch the demo (2:26)](https://github.com/cryptoinvestordwave/scr-auto-buy/releases/download/v0.1.0/agent-buyback-demo.mp4): chat, plan, executed buy, proof. The web app scenes use a demo wallet on a private fork of BNB Chain; the proof transactions are real mainnet ones.
+[Watch the demo on YouTube (2:26)](https://youtu.be/LoJz2ZGBOY4): chat, plan, executed buy, proof. The web app scenes use a demo wallet on a private fork of BNB Chain; the proof transactions are real mainnet ones.
 
 ### Install the MCP server
 ```shell
